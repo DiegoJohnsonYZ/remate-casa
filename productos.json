@@ -1,1 +1,15 @@
-[]
+[
+  {
+    "id": "mxde1mvvho05",
+    "nombre": "Prueba artículo doorman",
+    "precio": "10",
+    "descripcion": "Prueba",
+    "fotos": [
+      "fotos/mxde1mvvho05-mxde1mvx-0.jpg",
+      "fotos/mxde1mvvho05-mxde1oz5-1.jpg",
+      "fotos/mxde1mvvho05-mxde1qeb-2.jpg"
+    ],
+    "vendido": false,
+    "creado": 1796655085156
+  }
+]
