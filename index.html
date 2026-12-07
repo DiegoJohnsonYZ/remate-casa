@@ -12,17 +12,29 @@
 <script src="config.js"></script>
 </head>
 <body>
-<header class="cabecera">
-  <h1 id="titulo">Remate de la casa</h1>
-  <p id="subtitulo"></p>
+<header class="portada">
+  <div class="portada-int">
+    <span class="sello"><span class="punto"></span>Remate en curso</span>
+    <h1 id="titulo">Remate de la casa</h1>
+    <p id="subtitulo"></p>
+    <div class="datos">
+      <span class="dato" id="datoDisp">🏷️ <span>Cargando…</span></span>
+      <span class="dato" id="datoLugar" hidden>📍 <span></span></span>
+    </div>
+  </div>
 </header>
-<nav class="filtros" aria-label="Filtro">
-  <button class="chip" data-filtro="disponibles" aria-pressed="true">Disponibles</button>
-  <button class="chip" data-filtro="todos" aria-pressed="false">Ver todo</button>
+<nav class="barra" aria-label="Filtro">
+  <div class="barra-int">
+    <button class="chip" data-filtro="disponibles" aria-pressed="true">Disponibles</button>
+    <button class="chip" data-filtro="todos" aria-pressed="false">Ver todo</button>
+    <span class="cuenta" id="cuenta"></span>
+  </div>
 </nav>
 <main class="rejilla" id="rejilla">
-  <div class="cargando">Cargando productos…</div>
+  <div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div>
 </main>
+<footer class="pie" id="pie"></footer>
+<a class="flotante" id="flotante" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp"></a>
 
 <div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Fotos">
   <div class="visor-barra">
@@ -31,9 +43,13 @@
   </div>
   <div class="visor-pista" id="visorPista"></div>
   <div class="visor-pie">
-    <button class="visor-flecha" id="visorAnt" aria-label="Anterior">‹</button>
-    <span class="visor-num" id="visorNum"></span>
-    <button class="visor-flecha" id="visorSig" aria-label="Siguiente">›</button>
+    <div class="visor-nav">
+      <button class="visor-flecha" id="visorAnt" aria-label="Anterior">‹</button>
+      <span class="visor-puntos" id="visorPuntos"></span>
+      <span class="visor-num" id="visorNum"></span>
+      <button class="visor-flecha" id="visorSig" aria-label="Siguiente">›</button>
+    </div>
+    <a class="btn-wsp" id="visorWsp" target="_blank" rel="noopener"></a>
   </div>
 </div>
 
@@ -44,6 +60,13 @@
 
   document.getElementById("titulo").textContent = C.titulo || "Remate de la casa";
   document.getElementById("subtitulo").textContent = C.subtitulo || "";
+  if (C.ubicacion) { var dl = document.getElementById("datoLugar"); dl.hidden = false; dl.lastElementChild.textContent = C.ubicacion; }
+  var numWsp = String(C.whatsapp || "").replace(/\D/g, "");
+  var flot = document.getElementById("flotante");
+  flot.href = "https://wa.me/" + numWsp + "?text=" + encodeURIComponent("Hola, vi la página del remate y quería consultar.");
+  flot.innerHTML = ICONO_WSP;
+  var pie = document.getElementById("pie");
+  if (C.nota) pie.appendChild(el("div", null, C.nota));
   if (C.titulo) document.title = C.titulo;
 
   var productos = [];
@@ -59,7 +82,7 @@
   function enlaceWsp(p) {
     var url = location.origin + location.pathname + "#p-" + p.id;
     var msg = "Hola, me interesa: " + p.nombre + " (" + precioTexto(p) + "). ¿Sigue disponible?\n" + url;
-    return "https://wa.me/" + String(C.whatsapp || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(msg);
+    return "https://wa.me/" + numWsp + "?text=" + encodeURIComponent(msg);
   }
 
   function el(tag, cls, texto) {
@@ -69,7 +92,39 @@
     return e;
   }
 
+  function precioNodo(p) {
+    var d = el("div", "precio");
+    if (p.precio === "" || p.precio == null) { d.textContent = "Consultar"; return d; }
+    var n = Number(p.precio);
+    d.appendChild(el("small", null, C.moneda || "S/"));
+    d.appendChild(document.createTextNode(isNaN(n) ? p.precio : n.toLocaleString("es-PE")));
+    return d;
+  }
+
+  function botonWsp(a, p, corto) {
+    a.textContent = "";
+    a.className = "btn-wsp" + (p.vendido ? " apagado" : "");
+    if (p.vendido) { a.removeAttribute("href"); a.textContent = "Vendido"; return; }
+    a.href = enlaceWsp(p); a.target = "_blank"; a.rel = "noopener";
+    a.innerHTML = ICONO_WSP;
+    if (corto) {
+      a.appendChild(document.createTextNode("Pedir"));
+      a.appendChild(el("span", "largo", " por WhatsApp"));
+    } else a.appendChild(document.createTextNode("Pedir por WhatsApp"));
+  }
+
+  function resumen() {
+    var disp = productos.filter(function (p) { return !p.vendido; }).length;
+    var vend = productos.length - disp;
+    var d = document.getElementById("datoDisp").lastElementChild;
+    d.textContent = "";
+    var b = el("b", null, String(disp)); d.appendChild(b);
+    d.appendChild(document.createTextNode(disp === 1 ? " disponible" : " disponibles"));
+    document.getElementById("cuenta").textContent = vend ? vend + (vend === 1 ? " vendido" : " vendidos") : "";
+  }
+
   function pintar() {
+    resumen();
     rejilla.textContent = "";
     var lista = productos.slice().sort(function (a, b) {
       if (!!a.vendido !== !!b.vendido) return a.vendido ? 1 : -1;
@@ -77,11 +132,15 @@
     });
     if (filtro === "disponibles") lista = lista.filter(function (p) { return !p.vendido; });
     if (!lista.length) {
-      rejilla.appendChild(el("div", "vacio", productos.length ? "Todo se vendió. ¡Gracias!" : "Pronto habrá productos aquí."));
+      var v = el("div", "vacio");
+      v.appendChild(el("span", "emoji", productos.length ? "🎉" : "📦"));
+      v.appendChild(document.createTextNode(productos.length ? "Todo se vendió. ¡Gracias!" : "Pronto habrá productos aquí."));
+      rejilla.appendChild(v);
       return;
     }
-    lista.forEach(function (p) {
+    lista.forEach(function (p, idx) {
       var art = el("article", "producto" + (p.vendido ? " vendido" : ""));
+      art.style.animationDelay = Math.min(idx, 12) * 40 + "ms";
       art.id = "p-" + p.id;
       var fotos = Array.isArray(p.fotos) ? p.fotos : [];
 
@@ -92,25 +151,21 @@
         var img = el("img");
         img.src = fotos[0]; img.alt = p.nombre; img.loading = "lazy"; img.decoding = "async";
         btnFoto.appendChild(img);
-        if (fotos.length > 1) btnFoto.appendChild(el("span", "contador", "1 / " + fotos.length + " 📷"));
+        if (fotos.length > 1) btnFoto.appendChild(el("span", "contador", "📷 " + fotos.length));
         btnFoto.addEventListener("click", function () { abrirVisor(p, 0); });
       } else {
         btnFoto.appendChild(el("span", "sinfoto", "Sin foto"));
       }
-      if (p.vendido) btnFoto.appendChild(el("span", "etiqueta-vendido", "VENDIDO"));
+      if (p.vendido) btnFoto.appendChild(el("span", "insignia vendido", "Vendido"));
+      else if (p.creado && Date.now() - p.creado < 3 * 864e5) btnFoto.appendChild(el("span", "insignia nuevo", "Nuevo"));
       art.appendChild(btnFoto);
 
       var info = el("div", "info");
       info.appendChild(el("h2", null, p.nombre));
-      info.appendChild(el("div", "precio", precioTexto(p)));
+      info.appendChild(precioNodo(p));
       if (p.descripcion) info.appendChild(el("p", "descripcion", p.descripcion));
-      var a = el("a", "btn-wsp" + (p.vendido ? " apagado" : ""));
-      if (p.vendido) { a.textContent = "Vendido"; }
-      else {
-        a.href = enlaceWsp(p); a.target = "_blank"; a.rel = "noopener";
-        a.innerHTML = ICONO_WSP;
-        a.appendChild(document.createTextNode("Pedir por WhatsApp"));
-      }
+      var a = el("a");
+      botonWsp(a, p, true);
       info.appendChild(a);
       art.appendChild(info);
       rejilla.appendChild(art);
@@ -149,6 +204,7 @@
     })
     .catch(function () {
       rejilla.textContent = "";
+      document.getElementById("datoDisp").lastElementChild.textContent = "—";
       rejilla.appendChild(el("div", "vacio", "No se pudieron cargar los productos. Recarga la página."));
     });
 
@@ -171,6 +227,10 @@
       pista.appendChild(f);
     });
     document.getElementById("visorTitulo").textContent = p.nombre + " · " + precioTexto(p);
+    botonWsp(document.getElementById("visorWsp"), p, false);
+    var puntos = document.getElementById("visorPuntos");
+    puntos.textContent = "";
+    if (total > 1 && total <= 10) for (var k = 0; k < total; k++) puntos.appendChild(el("i"));
     visor.classList.add("abierto");
     document.body.style.overflow = "hidden";
     pista.scrollLeft = pista.clientWidth * i;
@@ -194,7 +254,9 @@
 
   function actualizar(i) {
     actual = Math.max(0, Math.min(total - 1, i));
-    num.textContent = (actual + 1) + " / " + total;
+    num.textContent = total > 10 ? (actual + 1) + " / " + total : "";
+    var ps = document.getElementById("visorPuntos").children;
+    for (var k = 0; k < ps.length; k++) ps[k].classList.toggle("activo", k === actual);
     ant.disabled = actual === 0;
     sig.disabled = actual === total - 1;
   }
