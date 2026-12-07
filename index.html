@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Remate de la casa</title>
+<meta name="description" content="Cosas de la casa en remate. Pide por WhatsApp.">
+<meta property="og:title" content="Remate de la casa">
+<meta property="og:description" content="Cosas de la casa en remate. Pide por WhatsApp.">
+<meta name="theme-color" content="#faf6f0">
+<link rel="stylesheet" href="estilos.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="cabecera">
+  <h1 id="titulo">Remate de la casa</h1>
+  <p id="subtitulo"></p>
+</header>
+<nav class="filtros" aria-label="Filtro">
+  <button class="chip" data-filtro="disponibles" aria-pressed="true">Disponibles</button>
+  <button class="chip" data-filtro="todos" aria-pressed="false">Ver todo</button>
+</nav>
+<main class="rejilla" id="rejilla">
+  <div class="cargando">Cargando productos…</div>
+</main>
+
+<div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Fotos">
+  <div class="visor-barra">
+    <span class="visor-titulo" id="visorTitulo"></span>
+    <button class="visor-cerrar" id="visorCerrar" aria-label="Cerrar">×</button>
+  </div>
+  <div class="visor-pista" id="visorPista"></div>
+  <div class="visor-pie">
+    <button class="visor-flecha" id="visorAnt" aria-label="Anterior">‹</button>
+    <span class="visor-num" id="visorNum"></span>
+    <button class="visor-flecha" id="visorSig" aria-label="Siguiente">›</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var C = window.REMATE || {};
+  var ICONO_WSP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.4-1.5-.9-.8-1.5-1.8-1.6-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4c-1-1.6-1.5-3.4-1.5-5.2C2.2 6.6 6.6 2.2 12 2.2c2.6 0 5.1 1 6.9 2.9 1.8 1.8 2.9 4.3 2.9 6.9 0 5.4-4.4 9.8-9.8 9.8zm8.4-18.2C18.2 1.3 15.2 0 12 0 5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.6 6L0 24l6.2-1.6c1.8 1 3.8 1.5 5.8 1.5 6.6 0 12-5.4 12-12 0-3.2-1.2-6.2-3.6-8.3z"/></svg>';
+
+  document.getElementById("titulo").textContent = C.titulo || "Remate de la casa";
+  document.getElementById("subtitulo").textContent = C.subtitulo || "";
+  if (C.titulo) document.title = C.titulo;
+
+  var productos = [];
+  var filtro = "disponibles";
+  var rejilla = document.getElementById("rejilla");
+
+  function precioTexto(p) {
+    if (p.precio === "" || p.precio == null) return "Consultar";
+    var n = Number(p.precio);
+    return (C.moneda || "S/") + " " + (isNaN(n) ? p.precio : n.toLocaleString("es-PE"));
+  }
+
+  function enlaceWsp(p) {
+    var url = location.origin + location.pathname + "#p-" + p.id;
+    var msg = "Hola, me interesa: " + p.nombre + " (" + precioTexto(p) + "). ¿Sigue disponible?\n" + url;
+    return "https://wa.me/" + String(C.whatsapp || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(msg);
+  }
+
+  function el(tag, cls, texto) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+
+  function pintar() {
+    rejilla.textContent = "";
+    var lista = productos.slice().sort(function (a, b) {
+      if (!!a.vendido !== !!b.vendido) return a.vendido ? 1 : -1;
+      return (b.creado || 0) - (a.creado || 0);
+    });
+    if (filtro === "disponibles") lista = lista.filter(function (p) { return !p.vendido; });
+    if (!lista.length) {
+      rejilla.appendChild(el("div", "vacio", productos.length ? "Todo se vendió. ¡Gracias!" : "Pronto habrá productos aquí."));
+      return;
+    }
+    lista.forEach(function (p) {
+      var art = el("article", "producto" + (p.vendido ? " vendido" : ""));
+      art.id = "p-" + p.id;
+      var fotos = Array.isArray(p.fotos) ? p.fotos : [];
+
+      var btnFoto = el("button", "foto-principal");
+      btnFoto.type = "button";
+      btnFoto.setAttribute("aria-label", "Ver fotos de " + p.nombre);
+      if (fotos.length) {
+        var img = el("img");
+        img.src = fotos[0]; img.alt = p.nombre; img.loading = "lazy"; img.decoding = "async";
+        btnFoto.appendChild(img);
+        if (fotos.length > 1) btnFoto.appendChild(el("span", "contador", "1 / " + fotos.length + " 📷"));
+        btnFoto.addEventListener("click", function () { abrirVisor(p, 0); });
+      } else {
+        btnFoto.appendChild(el("span", "sinfoto", "Sin foto"));
+      }
+      if (p.vendido) btnFoto.appendChild(el("span", "etiqueta-vendido", "VENDIDO"));
+      art.appendChild(btnFoto);
+
+      var info = el("div", "info");
+      info.appendChild(el("h2", null, p.nombre));
+      info.appendChild(el("div", "precio", precioTexto(p)));
+      if (p.descripcion) info.appendChild(el("p", "descripcion", p.descripcion));
+      var a = el("a", "btn-wsp" + (p.vendido ? " apagado" : ""));
+      if (p.vendido) { a.textContent = "Vendido"; }
+      else {
+        a.href = enlaceWsp(p); a.target = "_blank"; a.rel = "noopener";
+        a.innerHTML = ICONO_WSP;
+        a.appendChild(document.createTextNode("Pedir por WhatsApp"));
+      }
+      info.appendChild(a);
+      art.appendChild(info);
+      rejilla.appendChild(art);
+    });
+    resaltarEnlace();
+  }
+
+  function resaltarEnlace() {
+    var m = location.hash.match(/^#p-(.+)$/);
+    if (!m) return;
+    var art = document.getElementById("p-" + m[1]);
+    if (!art) return;
+    art.classList.add("resaltado");
+    art.scrollIntoView({ block: "start" });
+  }
+
+  document.querySelectorAll(".chip").forEach(function (b) {
+    b.addEventListener("click", function () {
+      filtro = b.dataset.filtro;
+      document.querySelectorAll(".chip").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      pintar();
+    });
+  });
+
+  fetch("productos.json?t=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      productos = Array.isArray(d) ? d : [];
+      // Si alguien abre el enlace de un producto vendido, mostrar todo
+      var m = location.hash.match(/^#p-(.+)$/);
+      if (m && productos.some(function (p) { return p.id === m[1] && p.vendido; })) {
+        filtro = "todos";
+        document.querySelectorAll(".chip").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.filtro === "todos")); });
+      }
+      pintar();
+    })
+    .catch(function () {
+      rejilla.textContent = "";
+      rejilla.appendChild(el("div", "vacio", "No se pudieron cargar los productos. Recarga la página."));
+    });
+
+  /* ---------- Visor de fotos ---------- */
+  var visor = document.getElementById("visor");
+  var pista = document.getElementById("visorPista");
+  var num = document.getElementById("visorNum");
+  var ant = document.getElementById("visorAnt");
+  var sig = document.getElementById("visorSig");
+  var total = 0, actual = 0, conHistoria = false;
+
+  function abrirVisor(p, i) {
+    pista.textContent = "";
+    total = p.fotos.length;
+    p.fotos.forEach(function (src, k) {
+      var f = el("figure");
+      var img = el("img");
+      img.src = src; img.alt = p.nombre + " – foto " + (k + 1);
+      f.appendChild(img);
+      pista.appendChild(f);
+    });
+    document.getElementById("visorTitulo").textContent = p.nombre + " · " + precioTexto(p);
+    visor.classList.add("abierto");
+    document.body.style.overflow = "hidden";
+    pista.scrollLeft = pista.clientWidth * i;
+    actualizar(i);
+    // El botón "atrás" del celular cierra el visor
+    history.pushState({ visor: true }, "");
+    conHistoria = true;
+    if (visor.requestFullscreen && window.matchMedia("(hover: none)").matches) {
+      visor.requestFullscreen().catch(function () {});
+    }
+  }
+
+  function cerrarVisor(desdeHistoria) {
+    if (!visor.classList.contains("abierto")) return;
+    visor.classList.remove("abierto");
+    document.body.style.overflow = "";
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+    if (conHistoria && !desdeHistoria) { conHistoria = false; history.back(); }
+    conHistoria = false;
+  }
+
+  function actualizar(i) {
+    actual = Math.max(0, Math.min(total - 1, i));
+    num.textContent = (actual + 1) + " / " + total;
+    ant.disabled = actual === 0;
+    sig.disabled = actual === total - 1;
+  }
+
+  function ir(i) {
+    i = Math.max(0, Math.min(total - 1, i));
+    pista.scrollTo({ left: pista.clientWidth * i, behavior: "smooth" });
+    actualizar(i);
+  }
+
+  var t;
+  pista.addEventListener("scroll", function () {
+    clearTimeout(t);
+    t = setTimeout(function () { actualizar(Math.round(pista.scrollLeft / pista.clientWidth)); }, 60);
+  });
+  ant.addEventListener("click", function () { ir(actual - 1); });
+  sig.addEventListener("click", function () { ir(actual + 1); });
+  document.getElementById("visorCerrar").addEventListener("click", function () { cerrarVisor(false); });
+  window.addEventListener("popstate", function () { cerrarVisor(true); });
+  document.addEventListener("keydown", function (e) {
+    if (!visor.classList.contains("abierto")) return;
+    if (e.key === "Escape") cerrarVisor(false);
+    if (e.key === "ArrowRight") ir(actual + 1);
+    if (e.key === "ArrowLeft") ir(actual - 1);
+  });
+  // Deslizar hacia abajo para cerrar
+  var y0 = null;
+  pista.addEventListener("touchstart", function (e) { y0 = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+  pista.addEventListener("touchend", function (e) {
+    if (y0 != null && e.changedTouches[0].clientY - y0 > 120) cerrarVisor(false);
+    y0 = null;
+  });
+  window.addEventListener("resize", function () {
+    if (visor.classList.contains("abierto")) pista.scrollLeft = pista.clientWidth * actual;
+  });
+})();
+</script>
+</body>
+</html>
