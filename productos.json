@@ -22,5 +22,16 @@
     ],
     "vendido": false,
     "creado": 1796689078440
+  },
+  {
+    "id": "mxe5pg72sjew",
+    "nombre": "Polo",
+    "precio": "8000",
+    "descripcion": "",
+    "fotos": [
+      "fotos/mxe5pg72sjew-mxe5pg72-0.jpg"
+    ],
+    "vendido": false,
+    "creado": 1796701542814
   }
 ]
