@@ -11,5 +11,16 @@
     ],
     "vendido": false,
     "creado": 1796655085156
+  },
+  {
+    "id": "mxdyab8oiji6",
+    "nombre": "Hey fit",
+    "precio": "580",
+    "descripcion": "",
+    "fotos": [
+      "fotos/mxdyab8oiji6-mxdyab8p-0.jpg"
+    ],
+    "vendido": false,
+    "creado": 1796689078440
   }
 ]
